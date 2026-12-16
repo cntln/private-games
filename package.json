@@ -1,0 +1,14 @@
+{
+  "name": "private-games",
+  "version": "1.0.0",
+  "description": "A poker ledger for a weekly home game: buy-ins, cash-outs, settle-up and a leaderboard, with personal links for each player.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js --open",
+    "share": "node server.js --open --share",
+    "reset-admin": "node server.js --reset-admin"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}

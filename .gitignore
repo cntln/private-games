@@ -1,0 +1,5 @@
+# Game data, player links and backups stay on the host's computer
+data/
+node_modules/
+*.log
+.DS_Store

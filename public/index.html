@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Private games</title>
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap top">
+    <div><p class="eyebrow" id="sub">Lipoker home game</p><h1 id="gname">Private games</h1></div>
+    <div class="tr"><span id="whoami" class="whoami" hidden></span><span id="sync" class="pill warn" role="status">Connecting…</span></div>
+  </div>
+  <div class="wrap"><nav class="tabs" role="tablist" aria-label="Views" id="tabs">
+    <button role="tab" data-view="tonight" aria-selected="true">Tonight</button>
+    <button role="tab" data-view="leaderboard" aria-selected="false">Leaderboard</button>
+    <button role="tab" data-view="history" aria-selected="false">History &amp; owed</button>
+    <button role="tab" data-view="setup" aria-selected="false" id="setupTab" hidden>Setup</button>
+  </nav></div>
+</header>
+<main id="app"><section class="wrap pad"><p class="loading">Opening the ledger…</p></section></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="cp" role="dialog" aria-modal="true" aria-label="Copy text"><div><p style="margin:0 0 10px">Copying was blocked here. Select all and copy it yourself:</p><textarea id="cpT" readonly></textarea><div class="actions"><button class="btn" id="cpX">Close</button></div></div></div>
+<script src="/app.js"></script>
+</body>
+</html>
