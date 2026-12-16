@@ -1,0 +1,19 @@
+name: Keep the database awake
+
+# Free Supabase projects pause after a week without activity.
+# This calls the database once a day so it's always ready on game night.
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping the database
+        run: |
+          URL=$(sed -n "s/.*url: '\(.*\)'.*/\1/p" config.js)
+          KEY=$(sed -n "s/.*key: '\(.*\)'.*/\1/p" config.js)
+          curl -fsS -X POST "$URL/rest/v1/rpc/pg_ping" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'

@@ -77,7 +77,19 @@ function discordHTML(t) {
   }).join('');
 }
 
-/* ---------- server ---------- */
+/* ---------- database ---------- */
+const CFG = window.PG_CONFIG || {};
+const qs = new URLSearchParams(location.search);
+if (qs.get('k')) { try { localStorage.setItem('pgKey', qs.get('k')); } catch {} history.replaceState(null, '', location.pathname + location.hash); }
+let KEY = null; try { KEY = localStorage.getItem('pgKey'); } catch {}
+let linkChanged = false;
+async function rpc(fn, args) {
+  const r = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) { const e = new Error((j && j.message) || 'That didn’t work.'); e.signin = j && j.code === '28000'; e.http = r.status; throw e; }
+  return j;
+}
+function signedOutNow() { if (KEY) linkChanged = true; S = null; signedOut = true; setSync('Not signed in', 1); render(true); }
 function setSync(t, warn) { const s = $('#sync'); s.textContent = t; s.classList.toggle('warn', !!warn); }
 function applyState(s) {
   if (!s) return;
@@ -88,28 +100,29 @@ function applyState(s) {
   render();
 }
 async function refresh() {
-  try {
-    const r = await fetch('/api/state', { cache: 'no-store' });
-    if (r.status === 401) { S = null; signedOut = true; setSync('Not signed in', 1); render(true); return false; }
-    if (!r.ok) throw new Error();
-    applyState(await r.json()); return true;
-  } catch { setSync('Can’t reach the site', 1); return false; }
+  if (!KEY) { signedOutNow(); return false; }
+  try { applyState(await rpc('pg_state', { k: KEY })); setSync('Live'); return true; }
+  catch (e) { if (e.signin) signedOutNow(); else setSync('Can’t reach the ledger', 1); return false; }
 }
 async function send(a, quiet) {
-  try {
-    const r = await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) });
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 401) { S = null; signedOut = true; render(true); return null; }
-    if (!r.ok) { if (!quiet) toast(j.error || 'That didn’t work.'); refresh(); return null; }
-    applyState(j.state); return j;
-  } catch { toast('Can’t reach the site. Check the host’s computer is on.'); return null; }
+  try { const j = await rpc('pg_act', { k: KEY, a }); applyState(j.state); return j; }
+  catch (e) {
+    if (e.signin) { signedOutNow(); return null; }
+    if (!quiet) toast(e.http ? e.message : 'Can’t reach the ledger. Check your connection.');
+    refresh(); return null;
+  }
 }
-let es = null;
+let polling = false;
+async function poll() {
+  if (!S) return;
+  try { const rev = await rpc('pg_rev', { k: KEY }); setSync('Live'); if (rev > S.rev) await refresh(); }
+  catch (e) { if (e.signin) { signedOutNow(); return; } setSync('Reconnecting…', 1); }
+}
 function connect() {
-  if (es) return;
-  es = new EventSource('/api/events');
-  es.addEventListener('rev', e => { setSync('Live'); if (!S || +e.data > S.rev) refresh(); });
-  es.onerror = () => { setSync('Reconnecting…', 1); };
+  if (polling) return; polling = true;
+  const tick = async () => { await poll(); if (S) setTimeout(tick, document.hidden ? 15000 : live() ? 2500 : 6000); else polling = false; };
+  setTimeout(tick, 2500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 }
 
 /* ---------- views ---------- */
@@ -124,7 +137,7 @@ function header() {
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.view === view);
 }
 function signinView() {
-  const old = new URLSearchParams(location.search).get('link') === 'old';
+  const old = linkChanged;
   return `<section class="wrap pad"><div class="center"><div class="panel">
     <h2>${old ? 'That link has changed' : 'Ask the host for your link'}</h2>
     <p class="lead">${old ? 'The host made a new link for you, or the site moved to a new address. Ask them to send you your current link.' : 'Everyone has their own private link to this site. Open the one the host sent you and you’ll be signed in on this device.'}</p>
@@ -265,13 +278,12 @@ function vHist() {
     }).join('') : '<p class="empty">No games saved yet.</p>'}
   </section>`;
 }
-function linkBase() { return S.publicUrl || location.origin; }
+function linkBase() { return location.origin + location.pathname; }
 function vSetup() {
-  const c = S.config, base = linkBase(), localOnly = !S.publicUrl && /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  const c = S.config;
   return `<section class="wrap pad setup"><div class="col">
     <div class="bhead" style="margin:0"><div><p class="mut">Setup</p><h2 class="title">Players and links</h2></div></div>
     <div class="panel"><h3>Send each friend their link</h3>
-      ${localOnly ? '<p class="notice">These links only work on this computer for now. Start the site with start.bat while cloudflared is installed and it gets an internet address that friends can open; the links here switch to it.</p>' : S.publicUrl ? `<p class="notice">Links use your internet address, <b>${esc(S.publicUrl)}</b>. It changes each time the site restarts, so send fresh links if it does.</p>` : ''}
       <p class="mut" style="margin-top:0">Send each link privately (a Discord DM). Anyone with someone’s link can add buy-ins to that person’s stack.</p>
       <div class="links">${S.players.map(p => {
         const confirm = confirmKey === 'link:' + p.id ? `<span class="mut">Old link stops working.</span><button class="danger" data-act="newLinkYes" data-pid="${esc(p.id)}">New link</button><button class="btn" data-act="cancel">Keep</button>`
@@ -290,7 +302,7 @@ function vSetup() {
     <div class="panel"><h3>Settling up</h3><div class="fgrid"><label>Default method<select id="cfMode" data-cf="mode"><option value="min" ${c.mode !== 'bank' ? 'selected' : ''}>Fewest payments between players</option><option value="bank" ${c.mode === 'bank' ? 'selected' : ''}>Everyone settles with a banker</option></select></label>
       <label>Usual banker<select id="cfBank" data-cf="banker"><option value="">Nobody set</option>${S.players.map(p => `<option value="${esc(p.name)}" ${p.name === c.banker ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div></div>
     <div class="panel"><h3>Your data</h3>
-      <p style="margin:0">Everything is saved on the host’s computer in <b>data\\db.json</b>, with a daily copy in <b>data\\backups</b>.</p>
+      <p style="margin:0">Games, players and links are kept in your Supabase database, not in the GitHub repo. The site only reaches them through checks that let players add to their own stack and nothing else.</p>
       <div class="actions"><button class="btn" data-act="csv">Copy every game as CSV</button></div></div>
   </div></section>`;
 }
@@ -349,7 +361,7 @@ const A = {
   mode(b) { const n = live(); send({ type: 'game.mode', mode: b.dataset.m, banker: n && n.banker }); },
   copy(b) { const n = live(); if (!n) return; const rs = results(n); copyText(discordMsg(n, rs, settle(rs, n.mode, n.banker)), b); },
   toTable() { const t = $('#tbl'); if (t) t.scrollIntoView({ behavior: smooth(), block: 'start' }); },
-  async saveNight() { await flushOuts(); const n = live(); if (!n) return; const r = await send({ type: 'game.save' }); if (r) { const s = S.nights[n.id]; startSel = null; scrollTo({ top: 0, behavior: smooth() }); toast(s && s.payments && s.payments.length ? `Saved. ${plural(s.payments.length, 'payment')} to collect.` : 'Saved.'); } },
+  async saveNight() { await flushOuts(); const n = live(); if (!n) return; const r = await send({ type: 'game.save', payments: settle(results(n), n.mode, n.banker).map(({ from, to, amt }) => ({ from, to, amt })) }); if (r) { const s = S.nights[n.id]; startSel = null; scrollTo({ top: 0, behavior: smooth() }); toast(s && s.payments && s.payments.length ? `Saved. ${plural(s.payments.length, 'payment')} to collect.` : 'Saved.'); } },
   discard() { confirmKey = 'discard'; render(true); },
   async discardYes() { confirmKey = null; if (await send({ type: 'game.discard' })) toast('Game discarded.'); },
   cancel() { confirmKey = null; renaming = null; render(true); },
@@ -359,8 +371,8 @@ const A = {
   copyNight(b) { const n = S.nights[b.dataset.nid]; if (!n) return; const rs = results(n); copyText(discordMsg(n, rs, n.payments || settle(rs, n.mode, n.banker)), b); },
   copyBoard(b) { copyText(boardText(), b); },
   csv(b) { copyText(csvText(), b); },
-  copyLink(b) { const p = S.players.find(x => x.id === b.dataset.pid); if (p) copyText(`${linkBase()}/k/${p.key}`, b); },
-  copyAdmin(b) { copyText(`${linkBase()}/k/${S.adminKey}`, b); },
+  copyLink(b) { const p = S.players.find(x => x.id === b.dataset.pid); if (p) copyText(`${linkBase()}?k=${p.key}`, b); },
+  copyAdmin(b) { copyText(`${linkBase()}?k=${S.adminKey}`, b); },
   newLink(b) { confirmKey = 'link:' + b.dataset.pid; render(true); },
   async newLinkYes(b) { confirmKey = null; if (await send({ type: 'player.link', id: b.dataset.pid })) toast('New link made. Copy it and send it on.'); },
   rename(b) { renaming = b.dataset.pid; confirmKey = null; focusNext = 'ren-' + renaming; render(true); },
