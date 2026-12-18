@@ -284,7 +284,7 @@ begin
       coalesce(nullif(pay->>'id', ''), 'e' || replace(gen_random_uuid()::text, '-', '')), n.id,
       (select id from poker.players where id = pay->>'pid'), nm,
       coalesce(array(select poker.money(x) from jsonb_array_elements(coalesce(pay->'buys', '[]'::jsonb)) x where poker.money(x) > 0), '{}'),
-      case when poker.money(pay->'out') >= 0 then poker.money(pay->'out') end,
+      poker.money(pay->'out'),
       coalesce(poker.num(pay->'ord')::double precision, extract(epoch from clock_timestamp())));
     insert into poker.log (night_id, text) values (n.id, 'Host put ' || nm || ' back in');
 
@@ -323,7 +323,7 @@ begin
       update poker.entries set out = null where id = e.id;
     else
       v := poker.money(a->'out');
-      if v is null or v < 0 or v > 10000000 then raise exception 'Cash-out must be zero or more.'; end if;
+      if v is null or abs(v) > 10000000 then raise exception 'Enter a cash-out amount.'; end if;
       update poker.entries set out = v where id = e.id;
     end if;
 

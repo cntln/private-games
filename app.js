@@ -10,7 +10,7 @@ const fdate = s => pdate(s).toLocaleDateString('en-GB', { weekday: 'short', day:
 const fdateY = s => pdate(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const ftime = t => { const d = new Date(t); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
 const num = v => { const x = parseFloat(String(v ?? '').replace(/[^0-9.\-]/g, '')); return isFinite(x) ? x : null; };
-const chips = x => '$' + (Math.round(x * 100) % 100 ? (+x).toFixed(2) : Math.round(x));
+const chips = x => { const a = Math.abs(+x || 0); return (x < 0 ? '−' : '') + '$' + (Math.round(a * 100) % 100 ? a.toFixed(2) : Math.round(a)); };
 const gbp = p => { const a = Math.abs(p); return '£' + (a % 100 ? (a / 100).toFixed(2) : String(a / 100)); };
 const sgn = p => (p > 0 ? '+' : p < 0 ? '−' : '') + gbp(p);
 const sgnA = p => (p > 0 ? '+' : p < 0 ? '-' : ' ') + gbp(p);
@@ -47,7 +47,7 @@ function balInfo(n) {
   let msg = 'Chips balance', hint = '';
   if (d < 0) { msg = `${chips(-d / 100)} still to cash out`; hint = blank ? `${plural(blank, 'player')} to enter` : 'check for a typo or a buy-in logged twice'; }
   else if (d > 0) { msg = `${chips(d / 100)} more out than in`; const step = cents(n.buyIn); hint = step && d % step === 0 ? `looks like ${d / step === 1 ? 'a rebuy is' : plural(d / step, 'rebuy') + ' are'} missing` : 'check the cash-outs for a typo'; }
-  return { tin, tout, d, msg, hint, pct: tin ? Math.min(100, tout / tin * 100) : 0 };
+  return { tin, tout, d, msg, hint, pct: tin ? Math.max(0, Math.min(100, tout / tin * 100)) : 0 };
 }
 function settle(rs, mode, banker) {
   const out = [];
@@ -188,7 +188,7 @@ function rowHTML(n, e) {
   const canAdd = admin || mine;
   const adders = canAdd ? `<button class="add" data-act="rebuy">+ ${chips(n.buyIn)}</button>${customFor === e.id ? `<form class="cust" data-eid="${id}"><input id="cust-${id}" inputmode="decimal" placeholder="$" aria-label="Other buy-in amount"><button class="add">Add</button></form>` : `<button class="add alt" data-act="custom">Other</button>`}` : '';
   const out = admin
-    ? `<label class="pc-out"><span class="l">Cash-out</span><span class="dollar"><input id="out-${id}" data-act="out" inputmode="decimal" placeholder="0" aria-label="${esc(e.name)} cash-out in chips" value="${e.out == null ? '' : e.out}"></span></label>`
+    ? `<label class="pc-out"><span class="l">Cash-out</span><span class="dollar"><input id="out-${id}" data-act="out" placeholder="0" aria-label="${esc(e.name)} cash-out in chips" value="${e.out == null ? '' : e.out}"></span></label>`
     : `<div class="pc-out"><span class="l">Cash-out</span><b style="font-size:18px">${e.out == null ? '<span class="mut">–</span>' : chips(e.out)}</b></div>`;
   return `<div class="pc ${mine ? 'me' : ''}" data-eid="${id}">
     <div class="pc-id">${av(e.name)}<div><b>${esc(e.name)}${mine ? '<span class="youtag">You</span>' : ''}</b><small>${chips(totIn(e))} in</small></div></div>
@@ -405,7 +405,7 @@ app.addEventListener('input', e => {
   if (t.id === 'sBuy') { startBuy = t.value; return; }
   if (t.dataset.act === 'out') {
     const eid = t.closest('[data-eid]').dataset.eid, n = live(), en = entry(eid); if (!en) return;
-    const v = t.value.trim() === '' ? null : num(t.value); if (v != null && v < 0) return;
+    const v = t.value.trim() === '' ? null : num(t.value);
     en.out = v; pendOut.set(eid, v); patch(n);
     clearTimeout(outTimers.get(eid)); outTimers.set(eid, setTimeout(() => { outTimers.delete(eid); sendOut(eid, v); }, 500));
   }
