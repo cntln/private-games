@@ -7,6 +7,10 @@ on:
     - cron: '23 9 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   ping:
     runs-on: ubuntu-latest
@@ -17,3 +21,10 @@ jobs:
           URL=$(sed -n "s/.*url: '\(.*\)'.*/\1/p" config.js)
           KEY=$(sed -n "s/.*key: '\(.*\)'.*/\1/p" config.js)
           curl -fsS -X POST "$URL/rest/v1/rpc/pg_ping" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'
+
+      # GitHub switches off scheduled jobs after 60 days without a code change, so this switches itself back on
+      - name: Stay scheduled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/keep-awake.yml/enable"
