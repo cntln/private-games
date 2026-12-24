@@ -196,15 +196,15 @@ begin
     raise exception 'Only the host can do that.';
 
   elsif t = 'config' then
-    if a ? 'name' then update poker.config set name = coalesce(nullif(poker.clean(a->>'name', 40), ''), 'Private games'); end if;
+    if a ? 'name' then update poker.config set name = coalesce(nullif(poker.clean(a->>'name', 40), ''), 'Private games') where true; end if;
     if a ? 'buyIn' then amt := poker.money(a->'buyIn');
       if amt is null or amt <= 0 or amt > 100000 then raise exception 'Enter a buy-in above zero.'; end if;
-      update poker.config set buy_in = amt; end if;
+      update poker.config set buy_in = amt where true; end if;
     if a ? 'rate' then v := poker.num(a->'rate');
       if v is null or v <= 0 or v > 1000 then raise exception 'The rate must be above zero.'; end if;
-      update poker.config set rate = round(v, 4); end if;
-    if a ? 'mode' then update poker.config set mode = case when a->>'mode' = 'bank' then 'bank' else 'min' end; end if;
-    if a ? 'banker' then update poker.config set banker = coalesce((select name from poker.players where name = a->>'banker'), ''); end if;
+      update poker.config set rate = round(v, 4) where true; end if;
+    if a ? 'mode' then update poker.config set mode = case when a->>'mode' = 'bank' then 'bank' else 'min' end where true; end if;
+    if a ? 'banker' then update poker.config set banker = coalesce((select name from poker.players where name = a->>'banker'), '') where true; end if;
 
   elsif t = 'player.add' then
     nm := poker.clean(a->>'name');
@@ -219,14 +219,14 @@ begin
     if nm = '' then raise exception 'Type a name.'; end if;
     if exists (select 1 from poker.players where id <> p.id and lower(name) = lower(nm)) then raise exception '% is already a player.', nm; end if;
     if n.id is not null then update poker.entries set name = nm where night_id = n.id and pid = p.id; end if;
-    if c.banker = p.name then update poker.config set banker = nm; end if;
+    if c.banker = p.name then update poker.config set banker = nm where true; end if;
     update poker.players set name = nm where id = p.id;
 
   elsif t = 'player.remove' then
     select * into p from poker.players where id = a->>'id';
     if p.id is null then raise exception 'Player not found.'; end if;
     delete from poker.players where id = p.id;
-    if c.banker = p.name then update poker.config set banker = ''; end if;
+    if c.banker = p.name then update poker.config set banker = '' where true; end if;
 
   elsif t = 'player.link' then
     update poker.players set key = poker.newkey() where id = a->>'id';
@@ -249,7 +249,7 @@ begin
     insert into poker.entries (night_id, pid, name, buys)
       select n.id, pl.id, pl.name, array[amt] from poker.players pl where pl.id = any(ids) order by pl.created;
     insert into poker.log (night_id, text) values (n.id, 'Game started with ' || cnt || ' players');
-    if amt <> c.buy_in then update poker.config set buy_in = amt; end if;
+    if amt <> c.buy_in then update poker.config set buy_in = amt where true; end if;
 
   elsif t = 'game.addPlayer' then
     if n.id is null then raise exception 'No game is running.'; end if;
