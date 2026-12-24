@@ -93,7 +93,8 @@ function signedOutNow() { if (KEY) linkChanged = true; S = null; signedOut = tru
 function setSync(t, warn) { const s = $('#sync'); s.textContent = t; s.classList.toggle('warn', !!warn); }
 function applyState(s) {
   if (!s) return;
-  S = s; signedOut = false;
+  if (S && S.rev !== s.rev) snaps = null;
+  S = s; signedOut = false; if (isAdmin()) copySoon();
   const n = live();
   if (n) for (const [eid, v] of pendOut) { const e = n.players.find(x => x.id === eid); if (e) e.out = v; }
   if (!isAdmin() && view === 'setup') { view = 'tonight'; }
@@ -281,6 +282,38 @@ function vHist() {
   </section>`;
 }
 function linkBase() { return location.origin + location.pathname; }
+/* ---------- backups ---------- */
+let snaps = null, restoring = null, lastCopy = null;
+const COPY = 'pgCopies', copies = () => { try { return JSON.parse(localStorage.getItem(COPY)) || []; } catch { return []; } };
+const when = t => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const games = d => d.nights.filter(n => n.status === 'done').length;
+// The host's own computer keeps the last few copies too, in case the database is ever lost
+async function copyHere() {
+  if (!S || !isAdmin() || lastCopy === S.rev) return; const rev = S.rev;
+  try {
+    const d = await rpc('pg_backup', { k: KEY, a: { type: 'now' } }); lastCopy = rev; const txt = JSON.stringify(d), list = copies(); if (!d.players.length && list.length) return;   // never let an empty ledger push out good copies
+    if (list[0] && list[0].d === txt) return;
+    const same = list[0] && games(JSON.parse(list[0].d)) === games(d); if (same) list.shift();   // one copy per finished game, kept up to date
+    list.unshift({ t: Date.now(), d: txt }); for (let n = Math.min(8, list.length); n > 0; n--) try { localStorage.setItem(COPY, JSON.stringify(list.slice(0, n))); break; } catch {}
+  } catch {}
+}
+let copyT; const copySoon = () => { clearTimeout(copyT); copyT = setTimeout(copyHere, 4000); };
+async function loadSnaps() { try { snaps = await rpc('pg_backup', { k: KEY, a: { type: 'list' } }); } catch { snaps = snaps || []; } if (view === 'setup') render(); }
+async function restoreNow(a) {
+  try { await rpc('pg_backup', { k: KEY, a: { type: 'restore', ...a } }); } catch (e) { toast(e.http ? e.message : 'Can’t reach the ledger. Nothing was changed.'); return; }
+  confirmKey = null; restoring = null; await refresh(); await loadSnaps(); toast('Restored. How things were just before is saved in the list too.');
+}
+function backupsHTML() {
+  if (snaps === null) { snaps = undefined; loadSnaps(); }
+  const mineC = copies(), row = (key, t, why, n, act) => `<div class="lrow"><span class="nm" style="font-weight:600">${esc(when(t))}<small class="mut" style="display:block;font-weight:400">${esc(why)} · ${plural(n, 'game')}</small></span><span class="acts">${confirmKey === 'rs:' + key ? `<span class="mut">Replace everything with this?</span><button class="danger" data-act="restoreYes" ${act}>Restore</button><button class="btn" data-act="cancel">Keep</button>` : `<button class="btn" data-act="restore" data-key="${key}">Restore</button>`}</span></div>`;
+  return `<div class="panel"><h3>Backups</h3>
+    <p class="mut" style="margin-top:0">A copy is kept every time a game is saved, and just before anything is deleted or reopened. This computer keeps its own copies as well.</p>
+    <div class="actions" style="margin-top:0"><button class="pri" data-act="backupFile">Download a backup</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer;min-height:44px;padding:0 16px;border:1px solid #45464f;border-radius:12px;font-weight:600">Restore from a file<input type="file" id="bkFile" accept=".json,application/json" hidden></label></div>
+    ${restoring ? `<div class="cfm" style="margin-top:12px"><span>Replace everything with ${esc(restoring.name)} (${plural(games(restoring.d), 'game')}, ${plural(restoring.d.players.length, 'player')})?</span><button class="danger" data-act="restoreFile">Restore</button><button class="btn" data-act="cancel">Keep</button></div>` : ''}
+    <p class="hint">The file has everyone’s sign-in links in it, so keep it to yourself.</p>
+    <h4 style="margin:16px 0 4px">In the database</h4><div class="links">${snaps && snaps.length ? snaps.slice(0, 6).map(b => row('d' + b.id, b.t, b.why, b.games, `data-id="${b.id}"`)).join('') : `<p class="mut">${snaps ? 'None yet.' : 'Loading…'}</p>`}</div>
+    <h4 style="margin:16px 0 4px">On this computer</h4><div class="links">${mineC.length ? mineC.slice(0, 4).map((c, i) => row('c' + i, c.t, 'Copied here', games(JSON.parse(c.d)), `data-c="${i}"`)).join('') : '<p class="mut">The first copy is made a few seconds after you open the ledger.</p>'}</div></div>`;
+}
 function vSetup() {
   const c = S.config;
   return `<section class="wrap pad setup"><div class="col">
@@ -303,6 +336,7 @@ function vSetup() {
       <p class="hint">At 1, a $20 lipoker stack is £20. A new rate only applies to games started after you change it.</p></div>
     <div class="panel"><h3>Settling up</h3><div class="fgrid"><label>Default method<select id="cfMode" data-cf="mode"><option value="min" ${c.mode !== 'bank' ? 'selected' : ''}>Fewest payments between players</option><option value="bank" ${c.mode === 'bank' ? 'selected' : ''}>Everyone settles with a banker</option></select></label>
       <label>Usual banker<select id="cfBank" data-cf="banker"><option value="">Nobody set</option>${S.players.map(p => `<option value="${esc(p.name)}" ${p.name === c.banker ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div></div>
+    ${backupsHTML()}
     <div class="panel"><h3>Your data</h3>
       <p style="margin:0">Games, players and links are kept in your Supabase database, not in the GitHub repo. The site only reaches them through checks that let players add to their own stack and nothing else.</p>
       <div class="actions"><button class="btn" data-act="csv">Copy every game as CSV</button></div></div>
@@ -366,7 +400,14 @@ const A = {
   async saveNight() { await flushOuts(); const n = live(); if (!n) return; const r = await send({ type: 'game.save', payments: settle(results(n), n.mode, n.banker).map(({ from, to, amt }) => ({ from, to, amt })) }); if (r) { const s = S.nights[n.id]; startSel = null; scrollTo({ top: 0, behavior: smooth() }); toast(s && s.payments && s.payments.length ? `Saved. ${plural(s.payments.length, 'payment')} to collect.` : 'Saved.'); } },
   discard() { confirmKey = 'discard'; render(true); },
   async discardYes() { confirmKey = null; if (await send({ type: 'game.discard' })) toast('Game discarded.'); },
-  cancel() { confirmKey = null; renaming = null; render(true); },
+  cancel() { confirmKey = null; renaming = null; restoring = null; render(true); },
+  async backupFile() {
+    try { const d = await rpc('pg_backup', { k: KEY, a: { type: 'now' } }), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' })); a.download = `private-games-backup-${new Date().toLocaleDateString('en-CA')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Backup downloaded.'); }
+    catch (e) { toast(e.http ? e.message : 'Can’t reach the ledger. Check your connection.'); }
+  },
+  restore(b) { confirmKey = 'rs:' + b.dataset.key; render(true); },
+  restoreYes(b) { return restoreNow(b.dataset.id ? { id: +b.dataset.id } : { data: JSON.parse(copies()[+b.dataset.c].d) }); },
+  restoreFile() { return restoreNow({ data: restoring.d }); },
   del(b) { confirmKey = 'del:' + b.dataset.nid; render(true); },
   async delYes(b) { confirmKey = null; if (await send({ type: 'night.delete', nid: b.dataset.nid })) toast('Game deleted.'); },
   async reopen(b) { if (await send({ type: 'night.reopen', nid: b.dataset.nid })) { location.hash = 'tonight'; toast('Reopened. Save it again when the numbers are right.'); } },
@@ -412,7 +453,10 @@ app.addEventListener('input', e => {
     clearTimeout(outTimers.get(eid)); outTimers.set(eid, setTimeout(() => { outTimers.delete(eid); sendOut(eid, v); }, 500));
   }
 });
-app.addEventListener('change', e => {
+app.addEventListener('change', async e => {
+  if (e.target.id === 'bkFile') {
+    const f = e.target.files[0]; if (!f) return; try { const d = JSON.parse(await f.text()); if (d.app !== 'private-games' || !Array.isArray(d.nights) || !Array.isArray(d.players)) throw 0; restoring = { name: f.name, d }; } catch { restoring = null; toast('That isn’t a backup from this ledger.'); } return render(true);
+  }
   const t = e.target;
   if (t.dataset.act === 'paid') { send({ type: 'night.paid', nid: t.dataset.nid, k: +t.dataset.k, paid: t.checked }); return; }
   if (t.id === 'banker') { send({ type: 'game.mode', mode: 'bank', banker: t.value }); return; }
