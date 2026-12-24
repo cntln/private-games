@@ -230,6 +230,7 @@ function liveView(n) {
     <div>
       <div class="lhead"><div><h2>${esc(fdate(n.date))}</h2><p class="mut">${chips(n.buyIn)} buy-in · ${plural(n.players.length, 'player')}</p></div></div>
       ${!admin && !mineIn ? `<div class="joincard"><p><b>You’re not in tonight’s game.</b> Join with a ${chips(n.buyIn)} buy-in.</p><button class="pri" data-act="join">Join game</button></div>` : ''}
+      ${(n.log || []).some(l => /poker table/i.test(l.text)) ? '<p class="notice">Linked to the poker table. Buy-ins made there show up here by themselves, so there’s no need to add them twice.</p>' : ''}
       <div class="players">${n.players.map(e => rowHTML(n, e)).join('')}</div>
       ${admin ? `<form id="fAddLive" class="inl addlive"><input id="addLive" list="rosterList" placeholder="Add a late arrival" maxlength="30" autocomplete="off" aria-label="Late arrival name"><button class="btn">Add player</button></form>
       <datalist id="rosterList">${others.map(o => `<option value="${esc(o.name)}">`).join('')}</datalist>` : `<p class="ro-note">You can add buy-ins to your own stack. Only the host can take chips away or change cash-outs.</p>`}
