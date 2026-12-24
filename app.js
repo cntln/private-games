@@ -14,11 +14,11 @@ const chips = x => { const a = Math.abs(+x || 0); return (x < 0 ? '−' : '') + 
 const gbp = p => { const a = Math.abs(p); return '£' + (a % 100 ? (a / 100).toFixed(2) : String(a / 100)); };
 const sgn = p => (p > 0 ? '+' : p < 0 ? '−' : '') + gbp(p);
 const sgnA = p => (p > 0 ? '+' : p < 0 ? '-' : ' ') + gbp(p);
-const pen = (x, rate) => Math.round((x || 0) * (rate || 1) * 100);
+const pen = (x, rate) => Math.round(Math.round((x || 0) * 100) * (rate || 1));
 const cents = x => Math.round((x || 0) * 100);
 const totIn = e => e.buys.reduce((a, b) => a + b, 0);
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-const dEsc = s => String(s).replace(/[\\*_~|`>]/g, '\\$&');
+const dEsc = s => String(s).replace(/[\\*_~|`>]/g, '\\$&').replace(/@/g, '@\u200b');   // a player called @everyone shouldn't ping the server
 const PAL = ['#3b7bff', '#e0663a', '#14a38b', '#c2417e', '#7c5cf0', '#b8860b', '#1597c9', '#d94a5c', '#5b8c32', '#8a6cff'];
 const VIEWS = ['tonight', 'leaderboard', 'history', 'setup'];
 const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -39,8 +39,15 @@ const av = (n, s = '') => `<span class="av ${s}" style="--c:${avc(n)}" aria-hidd
 
 /* ---------- maths ---------- */
 function results(n) {
-  return n.players.map(e => { const inP = pen(totIn(e), n.rate), outP = pen(e.out || 0, n.rate); return { id: e.id, pid: e.pid, name: e.name, buys: e.buys.length, inP, outP, p: outP - inP }; }).sort((a, b) => b.p - a.p);
+  const rs = n.players.map(e => { const inP = pen(totIn(e), n.rate), outP = pen(e.out || 0, n.rate); return { id: e.id, pid: e.pid, name: e.name, buys: e.buys.length, inP, outP, p: outP - inP }; });
+  return (chipDiff(n) ? rs : even(rs)).sort((a, b) => b.p - a.p);
 }
+// Changing chips into pounds can leave a stray penny or two. The biggest amounts take it, so what's owed always matches what's won
+function even(rs) {
+  let d = rs.reduce((a, r) => a + r.p, 0); const by = [...rs].sort((a, b) => Math.abs(b.p) - Math.abs(a.p) || (a.name < b.name ? -1 : 1));
+  for (let i = 0; d && by.length; i = (i + 1) % by.length) { const s = Math.sign(d); by[i].p -= s; d -= s; } return rs;
+}
+
 function chipDiff(n) { return n.players.reduce((a, e) => a + cents(e.out || 0) - cents(totIn(e)), 0); }
 function balInfo(n) {
   const tin = n.players.reduce((a, e) => a + totIn(e), 0), tout = n.players.reduce((a, e) => a + (e.out || 0), 0), d = chipDiff(n), blank = n.players.filter(e => e.out == null).length;
@@ -82,11 +89,12 @@ const CFG = window.PG_CONFIG || {};
 const qs = new URLSearchParams(location.search);
 if (qs.get('k')) { try { localStorage.setItem('pgKey', qs.get('k')); } catch {} history.replaceState(null, '', location.pathname + location.hash); }
 let KEY = null; try { KEY = localStorage.getItem('pgKey'); } catch {}
+KEY = qs.get('k') || KEY;   // still signs you in where the browser won't save anything
 let linkChanged = false;
 async function rpc(fn, args) {
   const r = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
   const j = await r.json().catch(() => null);
-  if (!r.ok) { const e = new Error((j && j.message) || 'That didn’t work.'); e.signin = j && j.code === '28000'; e.http = r.status; throw e; }
+  if (!r.ok) { const e = new Error(j && ['P0001', '28000'].includes(j.code) ? j.message : 'That didn’t work. Check what you typed and try again.'); e.signin = j && j.code === '28000'; e.http = r.status; throw e; }
   return j;
 }
 function signedOutNow() { if (KEY) linkChanged = true; S = null; signedOut = true; setSync('Not signed in', 1); render(true); }
