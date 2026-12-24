@@ -180,12 +180,13 @@ function waitView() {
   </div></section>`;
 }
 function rowHTML(n, e) {
-  const admin = isAdmin(), mine = !admin && e.pid === myPid();
+  // a game fed by the poker table is read-only here, so the two always match
+  const admin = isAdmin() && !n.locked, mine = !isAdmin() && e.pid === myPid();
   const net = pen(e.out || 0, n.rate) - pen(totIn(e), n.rate), id = esc(e.id);
   const chipsHTML = e.buys.map((b, i) => admin
     ? `<button class="chip" data-act="rmb" data-i="${i}" title="Tap to remove" aria-label="Remove ${chips(b)} buy-in">${chips(b)}</button>`
     : `<span class="chip ro" style="display:inline-flex;align-items:center">${chips(b)}</span>`).join('');
-  const canAdd = admin || mine;
+  const canAdd = !n.locked && (admin || mine);
   const adders = canAdd ? `<button class="add" data-act="rebuy">+ ${chips(n.buyIn)}</button>${customFor === e.id ? `<form class="cust" data-eid="${id}"><input id="cust-${id}" inputmode="decimal" placeholder="$" aria-label="Other buy-in amount"><button class="add">Add</button></form>` : `<button class="add alt" data-act="custom">Other</button>`}` : '';
   const out = admin
     ? `<label class="pc-out"><span class="l">Cash-out</span><span class="dollar"><input id="out-${id}" data-act="out" placeholder="0" aria-label="${esc(e.name)} cash-out in chips" value="${e.out == null ? '' : e.out}"></span></label>`
@@ -199,7 +200,7 @@ function rowHTML(n, e) {
   </div>`;
 }
 function tableHTML(n) {
-  const admin = isAdmin(), b = balInfo(n), pot = n.players.reduce((a, e) => a + pen(totIn(e), n.rate), 0);
+  const admin = (isAdmin() && !n.locked), b = balInfo(n), pot = n.players.reduce((a, e) => a + pen(totIn(e), n.rate), 0);
   const discard = !admin ? '' : confirmKey === 'discard' ? `<div class="cfm"><span>Throw away tonight’s numbers?</span><button class="danger" data-act="discardYes">Discard</button><button class="btn" data-act="cancel">Keep</button></div>` : `<div class="cfm"><button class="quiet" data-act="discard">Discard game</button></div>`;
   let h = `<p class="k">Tonight’s pot</p><p class="potv">${gbp(pot)}</p>
     <div class="meter ${!b.d ? 'ok' : b.d > 0 ? 'over' : ''}"><i style="width:${b.pct.toFixed(1)}%"></i></div>
@@ -223,17 +224,17 @@ function feedHTML(n) {
 }
 function mbarHTML(n) { const b = balInfo(n); return `<span>${b.d ? esc(b.msg) : '✓ Chips balance'}</span><button class="pri" data-act="toTable">Settle up</button>`; }
 function liveView(n) {
-  const admin = isAdmin();
-  const mineIn = !admin && n.players.some(e => e.pid === myPid());
+  const admin = isAdmin() && !n.locked;
+  const mineIn = !isAdmin() && n.players.some(e => e.pid === myPid());
   const others = S.players.filter(p => !n.players.some(e => e.pid === p.id));
   return `<section class="wrap pad"><div class="lv">
     <div>
       <div class="lhead"><div><h2>${esc(fdate(n.date))}</h2><p class="mut">${chips(n.buyIn)} buy-in · ${plural(n.players.length, 'player')}</p></div></div>
-      ${!admin && !mineIn ? `<div class="joincard"><p><b>You’re not in tonight’s game.</b> Join with a ${chips(n.buyIn)} buy-in.</p><button class="pri" data-act="join">Join game</button></div>` : ''}
-      ${(n.log || []).some(l => /poker table/i.test(l.text)) ? '<p class="notice">Linked to the poker table. Buy-ins made there show up here by themselves, so there’s no need to add them twice.</p>' : ''}
+      ${!isAdmin() && !mineIn && !n.locked ? `<div class="joincard"><p><b>You’re not in tonight’s game.</b> Join with a ${chips(n.buyIn)} buy-in.</p><button class="pri" data-act="join">Join game</button></div>` : ''}
+      ${n.locked ? `<p class="notice"><b>Linked to the poker table.</b> Buy-ins there show up here by themselves. Chips and cash-outs unlock when ${isAdmin() ? 'you send' : 'the host sends'} the final stacks. <a href="../poker-table/" style="color:inherit">Open the table</a></p>` : ''}
       <div class="players">${n.players.map(e => rowHTML(n, e)).join('')}</div>
       ${admin ? `<form id="fAddLive" class="inl addlive"><input id="addLive" list="rosterList" placeholder="Add a late arrival" maxlength="30" autocomplete="off" aria-label="Late arrival name"><button class="btn">Add player</button></form>
-      <datalist id="rosterList">${others.map(o => `<option value="${esc(o.name)}">`).join('')}</datalist>` : `<p class="ro-note">You can add buy-ins to your own stack. Only the host can take chips away or change cash-outs.</p>`}
+      <datalist id="rosterList">${others.map(o => `<option value="${esc(o.name)}">`).join('')}</datalist>` : n.locked ? '' : `<p class="ro-note">You can add buy-ins to your own stack. Only the host can take chips away or change cash-outs.</p>`}
       ${feedHTML(n)}
     </div>
     <aside class="tbl" id="tbl">${tableHTML(n)}</aside>
