@@ -357,7 +357,7 @@ begin
         select y->>'to' as name, (y->>'amt')::numeric as f from jsonb_array_elements(a->'payments') y
         union all select y->>'from', -(y->>'amt')::numeric from jsonb_array_elements(a->'payments') y),
       tot as (select name, sum(f) f from flows group by name)
-      select 1 from nets full join tot using (name) where coalesce(nets.p, 999999999) <> coalesce(tot.f, 0)
+      select 1 from nets full join tot using (name) where abs(coalesce(nets.p, 999999999) - coalesce(tot.f, 0)) > case when n.rate = round(n.rate) then 0 else 2 end   -- other rates leave stray pennies to share out
     ) then raise exception 'The payments don''t match the results. Reload and try again.'; end if;
     delete from poker.payments where night_id = n.id;
     insert into poker.payments (night_id, idx, from_name, to_name, amt)
