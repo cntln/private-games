@@ -202,3 +202,5 @@ table{width:100%;border-collapse:collapse}th,td{padding:9px 10px;text-align:left
 .ro-note{color:var(--mut);font-size:14px;margin:10px 0 0}
 
 .tlink{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;background:var(--blue);color:#fff;font-weight:700;font-size:14px;text-decoration:none}
+
+.rep{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}.rep li{display:flex;gap:12px;font-size:16px;line-height:1.4}.rep li>span{flex:0 0 30px;text-align:center;font-size:22px;line-height:1.2}.rep b{display:block;font-size:14px;color:var(--mut)}

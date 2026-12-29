@@ -40,6 +40,7 @@ create table if not exists poker.nights (
   closed timestamptz
 );
 alter table poker.nights add column if not exists locked boolean not null default false;   -- fed by the poker table: chips only change there
+alter table poker.nights add column if not exists report jsonb;                            -- highlights sent over by the poker table
 create unique index if not exists one_live_game on poker.nights ((true)) where status = 'live';
 
 create table if not exists poker.entries (
@@ -121,7 +122,7 @@ create or replace function poker.view(me jsonb) returns jsonb language sql stabl
       from poker.players p), '[]'::jsonb),
     'nights', coalesce((
       select jsonb_object_agg(n.id, jsonb_build_object(
-        'id', n.id, 'date', n.date, 'status', n.status, 'locked', n.locked, 'rate', n.rate, 'buyIn', n.buy_in, 'mode', n.mode, 'banker', n.banker,
+        'id', n.id, 'date', n.date, 'status', n.status, 'locked', n.locked, 'rate', n.rate, 'buyIn', n.buy_in, 'mode', n.mode, 'banker', n.banker, 'report', n.report,
         'created', (extract(epoch from n.created) * 1000)::bigint,
         'closed', (extract(epoch from n.closed) * 1000)::bigint,
         'players', coalesce((

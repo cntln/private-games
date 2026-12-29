@@ -75,7 +75,8 @@ function discordMsg(n, rs, pays) {
   const nm = r => r.name.replace(/`/g, "'").slice(0, 18);
   const w = Math.max(4, ...rs.map(r => nm(r).length));
   const pot = rs.reduce((a, r) => a + r.inP, 0);
-  let s = `**♠ ${dEsc(S.config.name)} · ${fdate(n.date)}**\nPot ${gbp(pot)} · ${rs.length} players\n\`\`\`\n${rs.map(r => nm(r).padEnd(w + 2) + sgnA(r.p).padStart(9)).join('\n')}\n\`\`\`\n`;
+  let s = `**♠ ${dEsc(S.config.name)} · ${fdate(n.date)}**\nPot ${gbp(pot)} · ${rs.length} players${n.report && n.report.head ? ' · ' + dEsc(n.report.head.split(' · ').slice(0, -1).join(' · ')) : ''}\n\`\`\`\n${rs.map(r => nm(r).padEnd(w + 2) + sgnA(r.p).padStart(9)).join('\n')}\n\`\`\`\n`;
+  if (n.report) s += n.report.lines.map(([i, t, x]) => `${i} **${dEsc(t)}:** ${dEsc(x)}\n`).join('') + '\n';
   s += pays.length ? '**Settle up**\n' + pays.map(p => `${dEsc(p.from)} → ${dEsc(p.to)}  **${gbp(p.amt)}**`).join('\n') : 'Everyone broke even. Nothing to pay.';
   return s;
 }
@@ -286,6 +287,7 @@ function vHist() {
       const del = !admin ? '' : confirmKey === 'del:' + n.id ? `<span>Delete this game for good?</span><button class="danger" data-act="delYes" data-nid="${esc(n.id)}">Delete</button><button class="btn" data-act="cancel">Keep</button>` : `<button class="quiet" data-act="del" data-nid="${esc(n.id)}">Delete</button>`;
       return `<details class="night" data-nid="${esc(n.id)}" ${openN.has(n.id) ? 'open' : ''}><summary><b>${esc(fdateY(n.date))}</b><span class="m mut">${plural(rs.length, 'player')} · pot ${gbp(pot)}</span><span class="m">${top ? `${esc(top.name)} <b class="${top.p > 0 ? 'up' : ''}">${sgn(top.p)}</b>` : ''}</span><span class="badge ${!pays.length || paid === pays.length ? 'ok' : 'due'}">${pays.length ? (paid === pays.length ? 'All paid' : `${paid} of ${pays.length} paid`) : 'Nothing owed'}</span></summary>
       <div class="nb"><div class="scroll"><table class="stack"><thead><tr><th>Player</th><th class="n">Buy-ins</th><th class="n">In</th><th class="n">Out</th><th class="n">Net</th></tr></thead><tbody>${rs.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${r.buys}</td><td class="n">${gbp(r.inP)}</td><td class="n">${gbp(r.outP)}</td><td class="n ${r.p > 0 ? 'up' : r.p < 0 ? 'dn' : ''}">${sgn(r.p)}</td></tr>`).join('')}</tbody></table></div>
+      ${n.report ? `<h4>Report</h4><p class="mut">${esc(n.report.head)}</p><ul class="rep">${n.report.lines.map(([i, t, x]) => `<li><span aria-hidden="true">${esc(i)}</span><div><b>${esc(t)}</b>${esc(x)}</div></li>`).join('')}</ul>` : ''}
       ${pays.length ? `<h4>Payments</h4><div class="owed">${pays.map((p, k) => oweRow(n, p, k, 0)).join('')}</div>` : ''}
       <div class="actions"><button class="btn" data-act="copyNight" data-nid="${esc(n.id)}">Copy for Discord</button>${admin ? `<button class="btn" data-act="reopen" data-nid="${esc(n.id)}">Edit numbers</button>` : ''}${del}</div></div></details>`;
     }).join('') : '<p class="empty">No games saved yet.</p>'}

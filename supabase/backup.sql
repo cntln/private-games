@@ -61,7 +61,7 @@ begin
     perform set_config('poker.restoring', '1', true);
     delete from poker.nights where true; delete from poker.players where true;
     insert into poker.players (id, name, key, created) select id, name, key, created from jsonb_populate_recordset(null::poker.players, d->'players');
-    insert into poker.nights (id, date, status, rate, buy_in, mode, banker, created, closed) select id, date, status, rate, buy_in, mode, banker, created, closed from jsonb_populate_recordset(null::poker.nights, d->'nights');
+    insert into poker.nights (id, date, status, rate, buy_in, mode, banker, created, closed, report) select id, date, status, rate, buy_in, mode, banker, created, closed, report from jsonb_populate_recordset(null::poker.nights, d->'nights');
     insert into poker.entries (id, night_id, pid, name, buys, out, ord) select id, night_id, pid, name, buys, out, ord from jsonb_populate_recordset(null::poker.entries, d->'entries');
     insert into poker.payments (night_id, idx, from_name, to_name, amt, paid) select night_id, idx, from_name, to_name, amt, paid from jsonb_populate_recordset(null::poker.payments, d->'payments');
     update poker.config set name = d->'config'->>'name', buy_in = (d->'config'->>'buy_in')::numeric, rate = (d->'config'->>'rate')::numeric, mode = d->'config'->>'mode', banker = d->'config'->>'banker' where true;
