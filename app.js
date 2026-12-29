@@ -10,8 +10,10 @@ const fdate = s => pdate(s).toLocaleDateString('en-GB', { weekday: 'short', day:
 const fdateY = s => pdate(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const ftime = t => { const d = new Date(t); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
 const num = v => { const x = parseFloat(String(v ?? '').replace(/[^0-9.\-]/g, '')); return isFinite(x) ? x : null; };
-const chips = x => { const a = Math.abs(+x || 0); return (x < 0 ? '−' : '') + '$' + (Math.round(a * 100) % 100 ? a.toFixed(2) : Math.round(a)); };
-const gbp = p => { const a = Math.abs(p); return '£' + (a % 100 ? (a / 100).toFixed(2) : String(a / 100)); };
+// 1,000 rather than 1000, with pennies only when there are some
+const C0 = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }), C2 = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const chips = x => { const a = Math.abs(+x || 0); return (x < 0 ? '−' : '') + '$' + (Math.round(a * 100) % 100 ? C2 : C0).format(a); };
+const gbp = p => { const a = Math.abs(p); return '£' + (a % 100 ? C2 : C0).format(a / 100); };
 const sgn = p => (p > 0 ? '+' : p < 0 ? '−' : '') + gbp(p);
 const sgnA = p => (p > 0 ? '+' : p < 0 ? '-' : ' ') + gbp(p);
 const pen = (x, rate) => Math.round(Math.round((x || 0) * 100) * (rate || 1));
