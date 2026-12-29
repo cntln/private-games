@@ -72,10 +72,10 @@ function settle(rs, mode, banker) {
   return out.map(x => ({ ...x, paid: false }));
 }
 function discordMsg(n, rs, pays) {
-  const nm = r => r.name.replace(/`/g, "'").slice(0, 18);
+  const nm = r => r.name.replace(/`/g, "'").slice(0, 14), ev = n.report && n.report.luck;
   const w = Math.max(4, ...rs.map(r => nm(r).length));
   const pot = rs.reduce((a, r) => a + r.inP, 0);
-  let s = `**♠ ${dEsc(S.config.name)} · ${fdate(n.date)}**\nPot ${gbp(pot)} · ${rs.length} players${n.report && n.report.head ? ' · ' + dEsc(n.report.head.split(' · ').slice(0, -1).join(' · ')) : ''}\n\`\`\`\n${rs.map(r => nm(r).padEnd(w + 2) + sgnA(r.p).padStart(9)).join('\n')}\n\`\`\`\n`;
+  let s = `**♠ ${dEsc(S.config.name)} · ${fdate(n.date)}**\nPot ${gbp(pot)} · ${rs.length} players${n.report && n.report.head ? ' · ' + dEsc(n.report.head.split(' · ').slice(0, -1).join(' · ')) : ''}\n\`\`\`\n${ev ? ''.padEnd(w + 1) + 'Result'.padStart(10) + 'Luck'.padStart(10) + '\n' : ''}${rs.map(r => nm(r).padEnd(w + 1) + sgnA(r.p).padStart(10) + (ev ? sgnA(luckOf(n, r)).padStart(10) : '')).join('\n')}\n\`\`\`\n`;
   if (n.report) s += n.report.lines.map(([i, t, x]) => `${i} **${dEsc(t)}:** ${dEsc(x)}\n`).join('') + '\n';
   s += pays.length ? '**Settle up**\n' + pays.map(p => `${dEsc(p.from)} → ${dEsc(p.to)}  **${gbp(p.amt)}**`).join('\n') : 'Everyone broke even. Nothing to pay.';
   return s;
@@ -276,6 +276,9 @@ function boardText() {
   const rows = Object.values(agg).sort((a, b) => b.net - a.net), w = Math.max(4, ...rows.map(r => r.name.length));
   return `**♠ ${dEsc(S.config.name)} leaderboard · ${yearSel === 'all' ? 'all time' : yearSel}**\n\`\`\`\n${rows.map((r, i) => `${String(i + 1).padStart(2)}. ${r.name.padEnd(w + 2)}${sgnA(r.net).padStart(10)}  ${plural(r.nights, 'game')}`).join('\n')}\n\`\`\``;
 }
+// How the cards fell for someone, sent over from the poker table. EV is their result with that taken out
+const luckOf = (n, r) => n.report && n.report.luck ? n.report.luck[r.pid] ?? 0 : null;
+const evCells = (n, r) => { const l = luckOf(n, r); return l == null ? '' : [['Luck', l], ['EV', r.p - l]].map(([t, v]) => `<td data-l="${t}" class="n ${v > 0 ? 'up' : v < 0 ? 'dn' : ''}">${sgn(v)}</td>`).join(''); };
 function vHist() {
   const admin = isAdmin(), owed = owedList(), tot = owed.reduce((a, o) => a + o.p.amt, 0), ds = done();
   return `<section class="wrap pad">
@@ -286,8 +289,8 @@ function vHist() {
       const rs = results(n), pays = n.payments || [], paid = pays.filter(p => p.paid).length, pot = rs.reduce((a, r) => a + r.inP, 0), top = rs[0];
       const del = !admin ? '' : confirmKey === 'del:' + n.id ? `<span>Delete this game for good?</span><button class="danger" data-act="delYes" data-nid="${esc(n.id)}">Delete</button><button class="btn" data-act="cancel">Keep</button>` : `<button class="quiet" data-act="del" data-nid="${esc(n.id)}">Delete</button>`;
       return `<details class="night" data-nid="${esc(n.id)}" ${openN.has(n.id) ? 'open' : ''}><summary><b>${esc(fdateY(n.date))}</b><span class="m mut">${plural(rs.length, 'player')} · pot ${gbp(pot)}</span><span class="m">${top ? `${esc(top.name)} <b class="${top.p > 0 ? 'up' : ''}">${sgn(top.p)}</b>` : ''}</span><span class="badge ${!pays.length || paid === pays.length ? 'ok' : 'due'}">${pays.length ? (paid === pays.length ? 'All paid' : `${paid} of ${pays.length} paid`) : 'Nothing owed'}</span></summary>
-      <div class="nb"><div class="scroll"><table class="stack"><thead><tr><th>Player</th><th class="n">Buy-ins</th><th class="n">In</th><th class="n">Out</th><th class="n">Net</th></tr></thead><tbody>${rs.map(r => `<tr><td data-l="Player"><b>${esc(r.name)}</b></td><td data-l="Buy-ins" class="n">${r.buys}</td><td data-l="In" class="n">${gbp(r.inP)}</td><td data-l="Out" class="n">${gbp(r.outP)}</td><td data-l="Net" class="n ${r.p > 0 ? 'up' : r.p < 0 ? 'dn' : ''}">${sgn(r.p)}</td></tr>`).join('')}</tbody></table></div>
-      ${n.report ? `<h4>Report</h4><p class="mut">${esc(n.report.head)}</p><ul class="rep">${n.report.lines.map(([i, t, x]) => `<li><span aria-hidden="true">${esc(i)}</span><div><b>${esc(t)}</b>${esc(x)}</div></li>`).join('')}</ul>` : ''}
+      <div class="nb"><div class="scroll"><table class="stack"><thead><tr><th>Player</th><th class="n">Buy-ins</th><th class="n">In</th><th class="n">Out</th><th class="n">Net</th>${n.report && n.report.luck ? '<th class="n">Luck</th><th class="n">EV</th>' : ''}</tr></thead><tbody>${rs.map(r => `<tr><td data-l="Player"><b>${esc(r.name)}</b></td><td data-l="Buy-ins" class="n">${r.buys}</td><td data-l="In" class="n">${gbp(r.inP)}</td><td data-l="Out" class="n">${gbp(r.outP)}</td><td data-l="Net" class="n ${r.p > 0 ? 'up' : r.p < 0 ? 'dn' : ''}">${sgn(r.p)}</td>${evCells(n, r)}</tr>`).join('')}</tbody></table></div>
+      ${n.report ? `<h4>Report</h4><p class="mut">${esc(n.report.head)}</p>${n.report.luck ? '<p class="hint">Luck is how much better or worse the cards fell than the odds, from hands that went to a showdown. EV is the result with that taken out.</p>' : ''}<ul class="rep">${n.report.lines.map(([i, t, x]) => `<li><span aria-hidden="true">${esc(i)}</span><div><b>${esc(t)}</b>${esc(x)}</div></li>`).join('')}</ul>` : ''}
       ${pays.length ? `<h4>Payments</h4><div class="owed">${pays.map((p, k) => oweRow(n, p, k, 0)).join('')}</div>` : ''}
       <div class="actions"><button class="btn" data-act="copyNight" data-nid="${esc(n.id)}">Copy for Discord</button>${admin ? `<button class="btn" data-act="reopen" data-nid="${esc(n.id)}">Edit numbers</button>` : ''}${del}</div></div></details>`;
     }).join('') : '<p class="empty">No games saved yet.</p>'}
