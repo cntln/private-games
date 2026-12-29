@@ -91,7 +91,7 @@ create or replace function poker.money(j jsonb) returns numeric language sql imm
   select round(poker.num(j), 2)
 $$;
 create or replace function poker.chips(x numeric) returns text language sql immutable set search_path = '' as $$
-  select '$' || case when x = trunc(x) then to_char(x, 'FM999,999,999,990') else to_char(x, 'FM999,999,999,990.00') end
+  select '£' || case when x = trunc(x) then to_char(x, 'FM999,999,999,990') else to_char(x, 'FM999,999,999,990.00') end
 $$;
 create or replace function poker.clean(s text, len int default 30) returns text language sql immutable set search_path = '' as $$
   select left(btrim(regexp_replace(regexp_replace(coalesce(s, ''), '[[:cntrl:]]', '', 'g'), '\s+', ' ', 'g')), len)

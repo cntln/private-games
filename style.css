@@ -88,7 +88,7 @@ label{display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--mut)}
 .add.alt{color:var(--mut);border-color:var(--line);border-style:dashed}
 .cust{display:flex;gap:6px}.cust input{width:84px;min-height:40px}
 .pc-out .l{display:none}
-.dollar{position:relative;display:block}.dollar::before{content:'$';position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none;font-weight:600}
+.dollar{position:relative;display:block}.dollar::before{content:'£';position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none;font-weight:600}
 .dollar input{padding-left:26px;text-align:right;font-weight:700;font-size:18px}
 .pc-net{font:800 23px Outfit,sans-serif;text-align:right}
 .x{background:none;border:0;color:var(--mut);width:40px;padding:0;font-size:22px}

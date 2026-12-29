@@ -12,7 +12,7 @@ const ftime = t => { const d = new Date(t); return pad2(d.getHours()) + ':' + pa
 const num = v => { const x = parseFloat(String(v ?? '').replace(/[^0-9.\-]/g, '')); return isFinite(x) ? x : null; };
 // 1,000 rather than 1000, with pennies only when there are some
 const C0 = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }), C2 = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const chips = x => { const a = Math.abs(+x || 0); return (x < 0 ? '−' : '') + '$' + (Math.round(a * 100) % 100 ? C2 : C0).format(a); };
+const chips = x => { const a = Math.abs(+x || 0); return (x < 0 ? '−' : '') + '£' + (Math.round(a * 100) % 100 ? C2 : C0).format(a); };
 const gbp = p => { const a = Math.abs(p); return '£' + (a % 100 ? C2 : C0).format(a / 100); };
 const sgn = p => (p > 0 ? '+' : p < 0 ? '−' : '') + gbp(p);
 const sgnA = p => (p > 0 ? '+' : p < 0 ? '-' : ' ') + gbp(p);
@@ -140,7 +140,7 @@ function connect() {
 function header() {
   const name = S ? S.config.name : 'Private games';
   $('#gname').textContent = name; document.title = name;
-  $('#sub').textContent = S ? `Lipoker home game · $1 = ${gbp(pen(1, S.config.rate))}` : 'Lipoker home game';
+  $('#sub').textContent = S && +S.config.rate !== 1 ? `Poker home game · £1 of chips = ${gbp(pen(1, S.config.rate))}` : 'Poker home game';
   const w = $('#whoami');
   if (S) { w.hidden = false; w.innerHTML = isAdmin() ? 'Host' : `Signed in as <b>${esc(S.me.name)}</b>`; } else w.hidden = true;
   $('#setupTab').hidden = !isAdmin();
@@ -198,7 +198,7 @@ function rowHTML(n, e) {
     ? `<button class="chip" data-act="rmb" data-i="${i}" title="Tap to remove" aria-label="Remove ${chips(b)} buy-in">${chips(b)}</button>`
     : `<span class="chip ro" style="display:inline-flex;align-items:center">${chips(b)}</span>`).join('');
   const canAdd = !n.locked && (admin || mine);
-  const adders = canAdd ? `<button class="add" data-act="rebuy">+ ${chips(n.buyIn)}</button>${customFor === e.id ? `<form class="cust" data-eid="${id}"><input id="cust-${id}" inputmode="decimal" placeholder="$" aria-label="Other buy-in amount"><button class="add">Add</button></form>` : `<button class="add alt" data-act="custom">Other</button>`}` : '';
+  const adders = canAdd ? `<button class="add" data-act="rebuy">+ ${chips(n.buyIn)}</button>${customFor === e.id ? `<form class="cust" data-eid="${id}"><input id="cust-${id}" inputmode="decimal" placeholder="£" aria-label="Other buy-in amount"><button class="add">Add</button></form>` : `<button class="add alt" data-act="custom">Other</button>`}` : '';
   const out = admin
     ? `<label class="pc-out"><span class="l">Cash-out</span><span class="dollar"><input id="out-${id}" data-act="out" placeholder="0" aria-label="${esc(e.name)} cash-out in chips" value="${e.out == null ? '' : e.out}"></span></label>`
     : `<div class="pc-out"><span class="l">Cash-out</span><b style="font-size:18px">${e.out == null ? '<span class="mut">–</span>' : chips(e.out)}</b></div>`;
@@ -231,7 +231,7 @@ function tableHTML(n) {
 }
 function feedHTML(n) {
   const L = (n.log || []).slice(-10).reverse();
-  return L.length ? `<h3 class="sec" style="margin-top:28px">At the table</h3><ul class="feed">${L.map(x => `<li><time>${ftime(x.t)}</time><span>${esc(x.text)}</span></li>`).join('')}</ul>` : '';
+  return L.length ? `<h3 class="sec" style="margin-top:28px">At the table</h3><ul class="feed">${L.map(x => `<li><time>${ftime(x.t)}</time><span>${esc(x.text.replace(/\$(?=\d)/g, '£'))}</span></li>`).join('')}</ul>` : '';
 }
 function mbarHTML(n) { const b = balInfo(n); return `<span>${b.d ? esc(b.msg) : '✓ Chips balance'}</span><button class="pri" data-act="toTable">Settle up</button>`; }
 function liveView(n) {
@@ -342,8 +342,8 @@ function vSetup() {
     </div>
     <div class="panel"><h3>The game</h3><div class="fgrid"><label>Name<input id="cfName" data-cf="name" value="${esc(c.name)}" maxlength="40"></label>
       <label>Default buy-in, in chips<span class="dollar"><input id="cfBuy" data-cf="buyIn" inputmode="decimal" value="${esc(c.buyIn)}"></span></label>
-      <label>Pounds per $1 of chips<input id="cfRate" data-cf="rate" inputmode="decimal" value="${esc(c.rate)}"></label></div>
-      <p class="hint">At 1, a $20 lipoker stack is £20. A new rate only applies to games started after you change it.</p></div>
+      <label>Real pounds per £1 of chips<input id="cfRate" data-cf="rate" inputmode="decimal" value="${esc(c.rate)}"></label></div>
+      <p class="hint">At 1, a £20 stack is worth £20. A new rate only applies to games started after you change it.</p></div>
     <div class="panel"><h3>Settling up</h3><div class="fgrid"><label>Default method<select id="cfMode" data-cf="mode"><option value="min" ${c.mode !== 'bank' ? 'selected' : ''}>Fewest payments between players</option><option value="bank" ${c.mode === 'bank' ? 'selected' : ''}>Everyone settles with a banker</option></select></label>
       <label>Usual banker<select id="cfBank" data-cf="banker"><option value="">Nobody set</option>${S.players.map(p => `<option value="${esc(p.name)}" ${p.name === c.banker ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div></div>
     ${backupsHTML()}

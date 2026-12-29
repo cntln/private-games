@@ -1,6 +1,6 @@
 # Private games
 
-A poker ledger for a weekly home game played online (built for lipoker.com chips at $1 = £1).
+A poker ledger for a weekly home game played online (built for lipoker.com chips at £1 of chips = £1).
 
 - **Players** open their own private link. They see the live game, the leaderboard and who owes what, and can add buy-ins to their own stack. They can't take chips away or change anyone else's numbers.
 - **The host** runs everything: deals the game, adds or removes buy-ins, enters cash-outs, settles up and ticks off payments.
